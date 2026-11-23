@@ -1,0 +1,1439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>JobM · 部门周任务管理</title>
+<style>
+  *{box-sizing:border-box}
+  .hidden{display:none !important}
+  :root{
+    --bg:#f4f6fa; --panel:#ffffff; --line:#e5eaf3; --line2:#d6dded;
+    --text:#16202f; --text2:#5b6880; --text3:#8b96a9;
+    --brand:#2b62e3; --brand2:#1d4fc4; --brandsoft:#eaf0ff;
+    --green:#0d8f52; --greensoft:#e6f5ec;
+    --orange:#c07600; --orangesoft:#fff3df;
+    --red:#d13b3b; --redsoft:#fdeceb;
+    --radius:10px;
+  }
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text); font-size:14px; line-height:1.5;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Source Han Sans SC","Noto Sans CJK SC",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:inherit}
+  .app{max-width:1520px;margin:0 auto;padding:20px 24px 64px}
+
+  /* ---------- 顶栏 ---------- */
+  .topbar{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:14px 18px;display:flex;align-items:center;gap:22px;flex-wrap:wrap;
+    box-shadow:0 1px 2px rgba(16,24,40,.04);
+  }
+  .brand{display:flex;align-items:center;gap:11px;min-width:200px}
+  .brand .logo{
+    width:38px;height:38px;border-radius:10px;background:linear-gradient(140deg,#3c74f0,#1d4fc4);
+    color:#fff;display:flex;align-items:center;justify-content:center;
+    font-weight:700;font-size:16px;letter-spacing:.5px;flex:0 0 auto;
+    box-shadow:0 4px 10px -4px rgba(43,98,227,.7);
+  }
+  .brand h1{margin:0;font-size:16px;font-weight:650;letter-spacing:.2px}
+  .brand p{margin:1px 0 0;font-size:12px;color:var(--text3)}
+
+  .weekbar{display:flex;align-items:center;gap:8px;margin-left:auto;margin-right:auto}
+  .wbtn{
+    width:32px;height:32px;border-radius:8px;border:1px solid var(--line2);background:#fff;
+    color:var(--text2);font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;
+    transition:.15s;
+  }
+  .wbtn:hover{background:#f0f4fc;color:var(--brand);border-color:#bcccee}
+  .weekinfo{text-align:center;min-width:240px}
+  .weekinfo .wtitle{font-size:15px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:7px}
+  .weekinfo .wsub{font-size:12px;color:var(--text3);margin-top:1px}
+  .tag{
+    font-size:11px;font-weight:600;padding:1px 7px;border-radius:20px;
+    background:var(--brandsoft);color:var(--brand);border:1px solid #cfdcff;
+  }
+  .tag.gray{background:#eef1f7;color:var(--text3);border-color:#e2e7f1}
+  .tag.amber{background:var(--orangesoft);color:var(--orange);border-color:#f3dcae}
+
+  .head-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .btn{
+    border:1px solid var(--line2);background:#fff;color:var(--text2);
+    padding:7px 12px;border-radius:8px;font-size:13px;cursor:pointer;transition:.15s;white-space:nowrap;
+  }
+  .btn:hover{background:#f3f6fd;color:var(--text);border-color:#bcccee}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .btn.primary:hover{background:var(--brand2);border-color:var(--brand2)}
+  .btn.danger{color:var(--red);border-color:#f0c9c9}
+  .btn.danger:hover{background:var(--redsoft)}
+
+  /* ---------- 统计 ---------- */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin:14px 0}
+  .stat{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+    cursor:pointer;transition:.15s;position:relative;overflow:hidden;
+  }
+  .stat:hover{border-color:#c2d0ee;box-shadow:0 4px 14px -8px rgba(16,24,40,.4)}
+  .stat.active{border-color:var(--brand);background:#f8faff;box-shadow:0 0 0 2px #e2ebff inset}
+  .stat .k{font-size:12px;color:var(--text3);display:flex;align-items:center;gap:5px}
+  .stat .v{font-size:24px;font-weight:700;line-height:1.2;margin-top:2px;font-variant-numeric:tabular-nums}
+  .stat .v small{font-size:13px;font-weight:500;color:var(--text3);margin-left:2px}
+  .stat.done .v{color:var(--green)}
+  .stat.doing .v{color:var(--brand)}
+  .stat.over .v{color:var(--red)}
+  .bar{height:5px;border-radius:4px;background:#eef1f7;margin-top:8px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#3c74f0,#0d8f52);transition:width .5s}
+
+  /* ---------- 提示条 ---------- */
+  .notices{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+  .notice{
+    display:flex;align-items:center;gap:9px;font-size:13px;padding:9px 13px;border-radius:9px;
+    background:#fff;border:1px solid var(--line);color:var(--text2);
+  }
+  .notice.info{background:#f6f9ff;border-color:#d9e4ff;color:#31518f}
+  .notice.warn{background:#fffaf0;border-color:#f2e0bc;color:#8a5c00}
+  .notice.ok{background:#f4fbf7;border-color:#cde9d9;color:#0a6f41}
+  .notice .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto;opacity:.55}
+  .notice .spacer{flex:1}
+  .notice button{
+    border:1px solid currentColor;background:transparent;color:inherit;border-radius:6px;
+    padding:3px 9px;font-size:12px;cursor:pointer;opacity:.85;
+  }
+  .notice button:hover{opacity:1;background:rgba(255,255,255,.6)}
+
+  /* ---------- 主面板 ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .toolbar{
+    display:flex;align-items:center;gap:9px;padding:12px 16px;border-bottom:1px solid var(--line);
+    flex-wrap:wrap;background:#fbfcfe;
+  }
+  .field{position:relative;display:flex;align-items:center}
+  .field svg{position:absolute;left:9px;color:var(--text3);pointer-events:none}
+  input[type=text],input[type=search],input[type=date],select,textarea{
+    font-family:inherit;font-size:13px;color:var(--text);background:#fff;
+    border:1px solid var(--line2);border-radius:8px;padding:7px 10px;outline:none;transition:.15s;
+  }
+  input[type=text]:focus,input[type=search]:focus,input[type=date]:focus,select:focus,textarea:focus{
+    border-color:var(--brand);box-shadow:0 0 0 3px rgba(43,98,227,.12)
+  }
+  input:disabled{
+    background:#f1f4fa;color:var(--text3);cursor:not-allowed;border-color:var(--line);
+  }
+  .search input{padding-left:31px;width:210px}
+  select{appearance:none;padding-right:26px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%238b96a9' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}
+  .switch{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--text2);cursor:pointer;user-select:none;margin-left:auto}
+  .switch input{display:none}
+  .switch .track{width:34px;height:19px;border-radius:20px;background:#dbe1ec;position:relative;transition:.2s}
+  .switch .track::after{content:'';position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .switch input:checked + .track{background:var(--brand)}
+  .switch input:checked + .track::after{left:17px}
+
+  .table-scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:1060px}
+  thead th{
+    text-align:left;font-size:12px;font-weight:600;color:var(--text3);
+    padding:10px 12px;background:#f8fafd;border-bottom:1px solid var(--line);white-space:nowrap;
+    letter-spacing:.3px;
+  }
+  tbody td{
+    padding:11px 12px;border-bottom:1px solid #eef1f7;vertical-align:top;font-size:13px;
+  }
+  tbody tr{transition:background .12s}
+  tbody tr:hover{background:#fafcff}
+  tbody tr:last-child td{border-bottom:0}
+  tbody tr.is-done td{background:#fcfdfc}
+  tbody tr.is-done .content{color:var(--text3);text-decoration:line-through;text-decoration-color:#c9d2e0}
+
+  .cat{
+    display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap;
+  }
+  .content{font-weight:500;line-height:1.45;word-break:break-word}
+  .sub{font-size:11.5px;color:var(--text3);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:#f1f4fa;border-radius:4px;padding:1px 6px;color:#6b7791;font-size:11px}
+  .owner{display:flex;align-items:center;gap:7px;white-space:nowrap}
+  .avatar{
+    width:24px;height:24px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    font-size:11px;font-weight:600;color:#fff;background:#8b96a9;
+  }
+  .badge{
+    display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;
+    padding:2px 8px;border-radius:20px;white-space:nowrap;
+  }
+  .badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+  .s-todo{background:#eef1f7;color:#69748a}
+  .s-doing{background:var(--brandsoft);color:var(--brand)}
+  .s-blocked{background:var(--orangesoft);color:var(--orange)}
+  .s-done{background:var(--greensoft);color:var(--green)}
+  .s-canceled{background:#f1f3f7;color:#9aa3b2}
+  .note{font-size:12px;color:var(--text2);margin-top:4px;line-height:1.4;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .date{font-variant-numeric:tabular-nums;white-space:nowrap}
+  .date.over{color:var(--red);font-weight:600}
+  .date small{display:block;font-size:11px;color:var(--red);font-weight:600;opacity:.9}
+  .muted{color:#b6bfcf}
+  .row-act{display:flex;gap:4px;justify-content:flex-end}
+  .icon{
+    width:26px;height:26px;border-radius:6px;border:1px solid transparent;background:transparent;
+    color:var(--text3);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s;
+  }
+  .icon:hover{background:#eef3fd;color:var(--brand);border-color:#dbe6fb}
+  .icon.del:hover{background:var(--redsoft);color:var(--red);border-color:#f3d2d2}
+  .icon.confirm{background:var(--red);color:#fff;border-color:var(--red);width:auto;padding:0 8px;font-size:12px;font-weight:600}
+
+  .empty{padding:64px 20px;text-align:center;color:var(--text3)}
+  .empty .big{font-size:15px;color:var(--text2);font-weight:600;margin-bottom:6px}
+  .empty .hint{font-size:13px;line-height:1.7}
+  .empty .btn{margin-top:14px}
+
+  /* ---------- 弹窗 ---------- */
+  .mask{
+    position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:60;
+    display:flex;align-items:center;justify-content:center;padding:24px;
+    animation:fade .16s ease;
+  }
+  .mask.hidden{display:none}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .modal{
+    background:#fff;border-radius:14px;width:min(660px,100%);max-height:92vh;overflow:auto;
+    box-shadow:0 28px 70px -16px rgba(16,24,40,.4);
+    animation:pop .18s cubic-bezier(.2,.9,.3,1.2);
+  }
+  @keyframes pop{from{transform:translateY(10px) scale(.98);opacity:.4}to{transform:none;opacity:1}}
+  .modal header{
+    padding:16px 20px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;
+    position:sticky;top:0;background:#fff;z-index:2;border-radius:14px 14px 0 0;
+  }
+  .modal header h2{margin:0;font-size:15px;font-weight:650}
+  .modal header .close{border:0;background:transparent;color:var(--text3);cursor:pointer;font-size:20px;line-height:1;padding:2px 6px;border-radius:6px}
+  .modal header .close:hover{background:#f1f4fa;color:var(--text)}
+  .modal .body{padding:18px 20px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .frow{margin-bottom:14px}
+  .frow label{display:block;font-size:12.5px;font-weight:600;color:var(--text2);margin-bottom:6px}
+  .frow label .req{color:var(--red);margin-left:2px}
+  .frow input[type=text],.frow input[type=date],.frow textarea,.frow select{width:100%}
+  .frow textarea{resize:vertical;min-height:70px;line-height:1.55}
+  .seg{display:inline-flex;background:#eef1f7;border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}
+  .seg button{
+    border:0;background:transparent;padding:6px 11px;border-radius:6px;font-size:12.5px;
+    color:var(--text2);cursor:pointer;transition:.14s;white-space:nowrap;
+  }
+  .seg button:hover{color:var(--text)}
+  .seg button.active{background:#fff;color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(16,24,40,.14)}
+  .modal footer{
+    padding:14px 20px;border-top:1px solid var(--line);display:flex;gap:9px;align-items:center;
+    background:#fbfcfe;border-radius:0 0 14px 14px;position:sticky;bottom:0;
+  }
+  .modal footer .spacer{flex:1}
+  .hintline{font-size:12px;color:var(--text3);margin-top:-4px;margin-bottom:14px}
+  .storeline{font-size:13px;padding:8px 11px;border-radius:8px;background:#f6f8fc;border:1px solid var(--line);color:var(--text2)}
+
+  /* 导出菜单 */
+  .menu-wrap{position:relative}
+  .menu{
+    position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line2);
+    border-radius:10px;box-shadow:0 12px 32px -10px rgba(16,24,40,.35);padding:5px;min-width:200px;z-index:40;
+  }
+  .menu.hidden{display:none}
+  .menu button{
+    display:block;width:100%;text-align:left;border:0;background:transparent;padding:8px 11px;
+    font-size:13px;color:var(--text2);border-radius:7px;cursor:pointer;white-space:nowrap;
+  }
+  .menu button:hover{background:#f2f6fe;color:var(--brand)}
+  .menu .sep{height:1px;background:var(--line);margin:4px 6px}
+
+  /* toast */
+  .toast{
+    position:fixed;left:50%;bottom:36px;transform:translate(-50%,20px);background:#1d2635;color:#fff;
+    font-size:13px;padding:10px 18px;border-radius:9px;opacity:0;pointer-events:none;transition:.25s;z-index:90;
+    box-shadow:0 12px 30px -10px rgba(0,0,0,.5);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .taglist{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .taglist span{
+    background:#f1f4fa;border:1px solid #e2e8f4;border-radius:6px;padding:3px 8px;font-size:12px;
+    display:inline-flex;align-items:center;gap:6px;color:var(--text2);
+  }
+  .taglist span b{cursor:pointer;color:#a9b3c4;font-weight:400}
+  .taglist span b:hover{color:var(--red)}
+
+  @media (max-width:900px){
+    .app{padding:12px}
+    .brand{min-width:auto}
+    .weekbar{margin:0;width:100%;justify-content:space-between}
+    .weekinfo{min-width:160px}
+    .grid2{grid-template-columns:1fr}
+    .search input{width:140px}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">J</div>
+      <div>
+        <h1>JobM</h1>
+        <p>部门周任务 · 按周生成 · 进度跟踪 · 自动结转</p>
+      </div>
+    </div>
+
+    <div class="weekbar">
+      <button class="wbtn" id="prevWeek" title="上一周">‹</button>
+      <div class="weekinfo">
+        <div class="wtitle"><span id="weekTitle">—</span><span id="weekTag"></span></div>
+        <div class="wsub" id="weekSub">—</div>
+      </div>
+      <button class="wbtn" id="nextWeek" title="下一周">›</button>
+    </div>
+
+    <div class="head-actions">
+      <button class="btn" id="btnToday">回到本周</button>
+      <div class="menu-wrap">
+        <button class="btn" id="btnExport">导出 ▾</button>
+        <div class="menu hidden" id="exportMenu">
+          <button data-act="md">导出本周周报（Markdown）</button>
+          <button data-act="csv">导出本周任务（CSV / Excel）</button>
+          <div class="sep"></div>
+          <button data-act="json">备份全部数据（JSON）</button>
+          <button data-act="import">从备份恢复…</button>
+        </div>
+      </div>
+      <button class="btn" id="btnSettings">设置</button>
+      <button class="btn primary" id="btnAdd">＋ 新增任务</button>
+    </div>
+  </div>
+
+  <div class="stats" id="statRow"></div>
+  <div class="notices" id="noticeRow"></div>
+
+  <div class="panel">
+    <div class="toolbar">
+      <div class="field search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <input type="search" id="fSearch" placeholder="搜索工作内容 / 负责人" />
+      </div>
+      <select id="fCategory"><option value="">全部分类</option></select>
+      <select id="fOwner"><option value="">全部负责人</option></select>
+      <select id="fStatus">
+        <option value="">全部状态</option>
+        <option value="open">仅未完成</option>
+        <option value="todo">未开始</option>
+        <option value="doing">进行中</option>
+        <option value="blocked">受阻延期</option>
+        <option value="done">已完成</option>
+        <option value="canceled">已取消</option>
+        <option value="overdue">已逾期</option>
+      </select>
+      <select id="fSort">
+        <option value="default">默认排序</option>
+        <option value="plan">按计划时限</option>
+        <option value="owner">按负责人</option>
+        <option value="category">按分类</option>
+        <option value="status">按状态</option>
+      </select>
+      <label class="switch"><input type="checkbox" id="hideDone" /><span class="track"></span>隐藏已完成</label>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:104px">任务分类</th>
+            <th>工作内容</th>
+            <th style="width:104px">负责人</th>
+            <th style="width:196px">工作进展</th>
+            <th style="width:118px">计划完成时限</th>
+            <th style="width:118px">实际完成时限</th>
+            <th style="width:82px;text-align:right">操作</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 任务弹窗 -->
+<div class="mask hidden" id="taskMask">
+  <div class="modal">
+    <header>
+      <h2 id="mTitle">新增任务</h2>
+      <button class="close" data-close>&times;</button>
+    </header>
+    <div class="body">
+      <div class="grid2">
+        <div class="frow">
+          <label>任务分类 <span class="req">*</span></label>
+          <select id="fCat"></select>
+        </div>
+        <div class="frow">
+          <label>负责人 <span class="req">*</span></label>
+          <input type="text" id="fOwnerInput" list="ownerList" placeholder="输入姓名" />
+          <datalist id="ownerList"></datalist>
+        </div>
+      </div>
+
+      <div class="frow" id="fStartRow">
+        <label>任务起始时间</label>
+        <input type="date" id="fStart" />
+        <div class="hintline" style="margin:6px 0 0" id="startWeekInfo"></div>
+      </div>
+
+      <div class="frow">
+        <label>工作内容 <span class="req">*</span></label>
+        <textarea id="fContent" placeholder="具体做什么、做到什么程度，例如：完成第三季度经营分析报告初稿并提交部门审阅"></textarea>
+      </div>
+
+      <div class="frow">
+        <label>工作进展</label>
+        <div class="seg" id="fStatusSeg"></div>
+      </div>
+
+      <div class="frow">
+        <label>进展说明</label>
+        <textarea id="fNote" placeholder="当前推进到哪一步、存在什么问题，例如：已完成 3 个部门数据收集，正在撰写分析章节"></textarea>
+      </div>
+
+      <div class="grid2">
+        <div class="frow">
+          <label>计划完成时限</label>
+          <input type="date" id="fPlan" />
+        </div>
+        <div class="frow">
+          <label>实际完成时限</label>
+          <input type="date" id="fActual" />
+        </div>
+      </div>
+      <div class="hintline" id="mHint">状态设为「已完成」时会自动填入实际完成日期，可手动调整。起始时间可任选日期，任务自动归属到该日期所在的一周。</div>
+    </div>
+    <footer>
+      <button class="btn danger hidden" id="mDelete">删除任务</button>
+      <div class="spacer"></div>
+      <button class="btn" data-close>取消</button>
+      <button class="btn primary" id="mSave">保存</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 设置弹窗 -->
+<div class="mask hidden" id="setMask">
+  <div class="modal" style="width:min(560px,100%)">
+    <header>
+      <h2>设置</h2>
+      <button class="close" data-close>&times;</button>
+    </header>
+    <div class="body">
+      <div class="frow">
+        <label>数据存储</label>
+        <div id="storeStatus" class="storeline"></div>
+        <div class="hintline" style="margin-top:8px">「同目录文件存储」由 task-server.py 提供：数据写入本 HTML 同目录的 task-data.json，把整个文件夹拷到其他电脑即可继续使用。直接双击 HTML 打开时为浏览器本地存储，两种模式互不冲突，浏览器内数据始终保留一份备份。</div>
+      </div>
+      <div class="frow">
+        <label>任务分类</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="newCat" placeholder="输入新分类名称后回车添加" />
+          <button class="btn" id="addCat">添加</button>
+        </div>
+        <div class="taglist" id="catList"></div>
+      </div>
+      <div class="frow">
+        <label>常用负责人</label>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="newOwner" placeholder="输入姓名后回车添加" />
+          <button class="btn" id="addOwner">添加</button>
+        </div>
+        <div class="taglist" id="ownerTagList"></div>
+        <div class="hintline" style="margin-top:10px">负责人也可在新增任务时直接输入，会自动记入常用名单。</div>
+      </div>
+      <div class="frow">
+        <label style="color:var(--red)">危险操作</label>
+        <button class="btn danger" id="btnReset">清空全部数据</button>
+        <div class="hintline" style="margin-top:8px">清空后无法恢复，建议先在「导出」中备份数据。</div>
+      </div>
+    </div>
+    <footer>
+      <div class="spacer"></div>
+      <button class="btn primary" data-close>完成</button>
+    </footer>
+  </div>
+</div>
+
+<input type="file" id="fileInput" accept="application/json,.json" style="display:none" />
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 基础工具 ================= */
+  var STORE_KEY = 'dept-weekly-task-manager.v1';
+  var SERVER_MODE = false; // true = 同目录文件存储（task-data.json，由 task-server.py 提供）
+  var $ = function(s,r){ return (r||document).querySelector(s); };
+  var $$ = function(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
+  var pad = function(n){ return n<10 ? '0'+n : ''+n; };
+  var uid = function(){ return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); };
+
+  function ds(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function parseDs(s){ if(!s) return null; var p = s.split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+  function todayDs(){ return ds(new Date()); }
+  function addDays(s,n){ var d = parseDs(s); d.setDate(d.getDate()+n); return ds(d); }
+  function weekKeyOf(s){ var d = parseDs(s); var w = (d.getDay()+6)%7; d.setDate(d.getDate()-w); return ds(d); }
+  function md(s){ var d = parseDs(s); return (d.getMonth()+1)+'月'+d.getDate()+'日'; }
+  function ymd(s){ var d = parseDs(s); return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日'; }
+  function isoWeek(s){
+    var d = parseDs(s);
+    var t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    var dn = t.getUTCDay() || 7;
+    t.setUTCDate(t.getUTCDate() + 4 - dn);
+    var ys = new Date(Date.UTC(t.getUTCFullYear(),0,1));
+    return { year: t.getUTCFullYear(), week: Math.ceil((((t - ys)/86400000)+1)/7) };
+  }
+  function diffDays(a,b){ return Math.round((parseDs(b)-parseDs(a))/86400000); }
+  function esc(s){
+    return String(s==null?'':s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  /* ================= 状态定义 ================= */
+  var STATUS = {
+    todo:     { label:'未开始',   cls:'s-todo'     },
+    doing:    { label:'进行中',   cls:'s-doing'    },
+    blocked:  { label:'受阻延期', cls:'s-blocked'  },
+    done:     { label:'已完成',   cls:'s-done'     },
+    canceled: { label:'已取消',   cls:'s-canceled' }
+  };
+  var STATUS_KEYS = ['todo','doing','blocked','done','canceled'];
+  var CAT_COLORS = [
+    {bg:'#eaf0ff',fg:'#2b62e3'},
+    {bg:'#e6f5ec',fg:'#0d8f52'},
+    {bg:'#fff3df',fg:'#c07600'},
+    {bg:'#f3ecff',fg:'#6a3fd1'},
+    {bg:'#e6f4fb',fg:'#0d7ea8'},
+    {bg:'#fdeef2',fg:'#c33a63'}
+  ];
+
+  function isOpen(t){ return t.status !== 'done' && t.status !== 'canceled'; }
+  function isOverdue(t){
+    return isOpen(t) && !!t.plan && t.plan < todayDs();
+  }
+  function catColor(cat){
+    var i = state.categories.indexOf(cat);
+    if(i < 0) i = 0;
+    return CAT_COLORS[i % CAT_COLORS.length];
+  }
+
+  /* ================= 数据层 ================= */
+  var state = {
+    tasks: [],
+    categories: ['重点工作','日常工作','专项任务','会议汇报','协调配合','其他'],
+    owners: [],
+    meta: { seeded:false }
+  };
+
+  function applyStateData(d){
+    state.tasks = Array.isArray(d.tasks) ? d.tasks : [];
+    state.categories = (Array.isArray(d.categories) && d.categories.length) ? d.categories : state.categories;
+    state.owners = Array.isArray(d.owners) ? d.owners : [];
+    state.meta = d.meta || { seeded:true };
+    // 兼容旧数据
+    state.tasks.forEach(function(t){
+      if(!Array.isArray(t.weeks) || !t.weeks.length) t.weeks = [weekKeyOf(t.createdAt? ds(new Date(t.createdAt)) : todayDs())];
+      if(!t.status) t.status = 'todo';
+    });
+  }
+
+  function save(){
+    // localStorage 始终写入兜底（file:// 直开时是唯一存储；文件模式下作为备份）
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){}
+    if(SERVER_MODE) putToServer();
+  }
+
+  var _lastFailToast = 0;
+  function putToServer(){
+    clearTimeout(putToServer._tm);
+    putToServer._tm = setTimeout(function(){
+      fetch('/api/data', {
+        method:'PUT',
+        headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify(state)
+      }).then(function(r){
+        if(!r.ok) throw new Error('http ' + r.status);
+      }).catch(function(){
+        var now = Date.now();
+        if(now - _lastFailToast > 4000){
+          _lastFailToast = now;
+          toast('保存到 task-data.json 失败，请确认 task-server.py 仍在运行');
+        }
+      });
+    }, 300);
+  }
+
+  function load(){
+    var raw = null;
+    try { raw = localStorage.getItem(STORE_KEY); } catch(e){}
+    if(raw){
+      try { applyStateData(JSON.parse(raw)); return; } catch(e){}
+    }
+    seed();
+  }
+
+  // 启动：优先探测同目录文件存储服务（task-server.py），失败则回退浏览器存储
+  function boot(){
+    fetch('/api/data', { cache:'no-store' }).then(function(r){
+      if(!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function(d){
+      SERVER_MODE = true;
+      applyStateData(d);
+      if(!state.tasks.length && !state.meta.seeded) seed();
+      autoCarry();
+      render();
+      toast('文件存储模式：task-data.json（同目录）');
+    }).catch(function(){
+      load();
+      autoCarry();
+      render();
+    });
+  }
+
+  function seed(){
+    var wk = weekKeyOf(todayDs());
+    var mk = function(cat, content, owner, status, note, planOff, actualOff){
+      return {
+        id: uid(), category: cat, content: content, owner: owner,
+        status: status, note: note,
+        plan: planOff === null ? '' : addDays(wk, planOff),
+        actual: actualOff === null || actualOff === undefined ? '' : addDays(wk, actualOff),
+        weeks: [wk], createdAt: Date.now(), updatedAt: Date.now()
+      };
+    };
+    state.tasks = [
+      mk('重点工作','完成第三季度经营分析报告初稿，提交部门审阅','张明','doing','已收集 3 个业务部门数据，正在撰写分析章节',4,null),
+      mk('日常工作','组织部门周例会，整理会议纪要并归档','李华','todo','',2,null),
+      mk('专项任务','客户满意度回访（第一批 20 家）','王芳','doing','已联系 12 家，反馈整体良好，2 家需跟进',9,null),
+      mk('会议汇报','参加集团安全生产专题会并传达会议精神','陈磊','done','会议已完成，纪要已归档',0,0),
+      mk('协调配合','配合财务部完成上半年费用报销核查','张明','blocked','等待财务部提供明细清单，已催办两次',-3,null)
+    ];
+    state.owners = ['张明','李华','王芳','陈磊'];
+    state.meta.seeded = true;
+    save();
+  }
+
+  /* ================= 周逻辑 ================= */
+  var viewWeek = weekKeyOf(todayDs());
+  var pendingNotices = [];
+
+  function tasksOfWeek(wk){
+    return state.tasks.filter(function(t){ return t.weeks && t.weeks.indexOf(wk) > -1; });
+  }
+  function lastWeekOf(t){ return t.weeks[t.weeks.length-1]; }
+
+  // 把任务延续到目标周（自动补全中间的周）
+  function carryTo(t, target){
+    var last = lastWeekOf(t);
+    if(last >= target) return false;
+    var w = last;
+    var guard = 0;
+    while(w < target && guard < 520){
+      w = addDays(w, 7);
+      if(t.weeks.indexOf(w) === -1) t.weeks.push(w);
+      guard++;
+    }
+    t.updatedAt = Date.now();
+    return true;
+  }
+
+  // 应用启动：把过往未完成任务自动推进到真实本周
+  function autoCarry(){
+    var real = weekKeyOf(todayDs());
+    var n = 0;
+    state.tasks.forEach(function(t){
+      if(!isOpen(t)) return;
+      if(carryTo(t, real)) n++;
+    });
+    if(n > 0){
+      save();
+      pendingNotices.push({ type:'ok', text:'已将 '+n+' 项未完成任务自动延续到本周（'+md(real)+' 起）' });
+    }
+  }
+
+  /* ================= 渲染：顶栏 ================= */
+  function renderTop(){
+    var wk = viewWeek;
+    var real = weekKeyOf(todayDs());
+    var iw = isoWeek(wk);
+    $('#weekTitle').textContent = iw.year + ' 年第 ' + iw.week + ' 周';
+    $('#weekSub').textContent = md(wk) + ' — ' + md(addDays(wk, 6)) + '（周一至周日）';
+
+    var tag = $('#weekTag');
+    if(wk === real){
+      tag.className = 'tag'; tag.textContent = '本周';
+    } else if(wk < real){
+      tag.className = 'tag gray'; tag.textContent = '历史周';
+    } else {
+      tag.className = 'tag amber'; tag.textContent = '未来周';
+    }
+  }
+
+  /* ================= 渲染：统计 ================= */
+  function renderStats(){
+    var list = tasksOfWeek(viewWeek);
+    var total = list.length;
+    var done = list.filter(function(t){ return t.status === 'done'; }).length;
+    var doing = list.filter(function(t){ return t.status === 'doing'; }).length;
+    var todo = list.filter(function(t){ return t.status === 'todo'; }).length;
+    var blocked = list.filter(function(t){ return t.status === 'blocked'; }).length;
+    var over = list.filter(isOverdue).length;
+    var rate = total ? Math.round(done / total * 100) : 0;
+
+    var cards = [
+      { k:'本周任务', v:total, cls:'', key:'' },
+      { k:'已完成', v:done, cls:'done', key:'done' },
+      { k:'进行中', v:doing, cls:'doing', key:'doing' },
+      { k:'未开始', v:todo, cls:'', key:'todo' },
+      { k:'受阻/延期', v:blocked, cls:'', key:'blocked' },
+      { k:'逾期未完成', v:over, cls:'over', key:'overdue' }
+    ];
+
+    var html = cards.map(function(c){
+      var active = (filters.status === c.key && c.key !== '') ? ' active' : '';
+      return '<div class="stat '+c.cls+active+'" data-key="'+c.key+'">' +
+             '<div class="k">'+c.k+'</div>' +
+             '<div class="v">'+c.v+'</div></div>';
+    }).join('');
+
+    html += '<div class="stat" style="cursor:default">' +
+            '<div class="k">本周完成率</div>' +
+            '<div class="v">'+rate+'<small>%</small></div>' +
+            '<div class="bar"><i style="width:'+rate+'%"></i></div></div>';
+
+    $('#statRow').innerHTML = html;
+  }
+
+  /* ================= 渲染：提示 ================= */
+  function renderNotices(){
+    var real = weekKeyOf(todayDs());
+    var items = pendingNotices.slice();
+
+    if(!SERVER_MODE && viewWeek === real){
+      var noHint = false;
+      try { noHint = !!localStorage.getItem(STORE_KEY + ':nohint'); } catch(e){}
+      if(!noHint){
+        items.push({ type:'info',
+          text:'当前数据保存在浏览器本地，仅限本机使用。运行本目录下的「start.sh」（或 python3 task-server.py），数据将改存为同目录的 task-data.json 文件，便于跨电脑携带。',
+          action:{ label:'不再提示', act:'nohint' } });
+      }
+    }
+
+    if(viewWeek > real){
+      var has = tasksOfWeek(viewWeek).length > 0;
+      if(!has){
+        items.push({
+          type:'warn',
+          text:'该周还没有任务记录。可以把本周未完成的任务延续过来，作为下周计划。',
+          action:{ label:'延续未完成任务到此周', act:'carry' }
+        });
+      } else {
+        items.push({ type:'info', text:'该周为未来周，可提前规划任务；到期后未完成项会自动继续顺延。' });
+      }
+    } else if(viewWeek < real){
+      items.push({ type:'info', text:'正在查看历史周数据，任务状态显示为最新进展。' });
+    }
+
+    var carried = tasksOfWeek(viewWeek).filter(function(t){
+      return lastWeekOf(t) === viewWeek && t.weeks.length > 1 && isOpen(t);
+    });
+    var hasCarryNote = items.some(function(it){ return it.type === 'ok'; });
+    if(carried.length > 0 && viewWeek <= real && !hasCarryNote){
+      items.push({ type:'ok', text:'本周承接了 '+carried.length+' 项上期未完成任务，已标注「延续」来源。' });
+    }
+
+    if(!items.length){ $('#noticeRow').innerHTML = ''; return; }
+
+    $('#noticeRow').innerHTML = items.map(function(it){
+      var btn = it.action ? '<button data-act="'+it.action.act+'">'+it.action.label+'</button>' : '';
+      return '<div class="notice '+it.type+'"><span class="dot"></span><span>'+esc(it.text)+'</span>' +
+             '<span class="spacer"></span>'+btn+'</div>';
+    }).join('');
+  }
+
+  /* ================= 渲染：表格 ================= */
+  var filters = { q:'', category:'', owner:'', status:'', sort:'default', hideDone:false };
+
+  function filteredRows(){
+    var rows = tasksOfWeek(viewWeek);
+
+    if(filters.q){
+      var q = filters.q.toLowerCase();
+      rows = rows.filter(function(t){
+        return (t.content||'').toLowerCase().indexOf(q) > -1 ||
+               (t.owner||'').toLowerCase().indexOf(q) > -1 ||
+               (t.note||'').toLowerCase().indexOf(q) > -1;
+      });
+    }
+    if(filters.category) rows = rows.filter(function(t){ return t.category === filters.category; });
+    if(filters.owner) rows = rows.filter(function(t){ return t.owner === filters.owner; });
+
+    if(filters.status === 'open') rows = rows.filter(isOpen);
+    else if(filters.status === 'overdue') rows = rows.filter(isOverdue);
+    else if(filters.status) rows = rows.filter(function(t){ return t.status === filters.status; });
+
+    if(filters.hideDone) rows = rows.filter(function(t){ return t.status !== 'done'; });
+
+    var cmp = function(a,b){ return a < b ? -1 : a > b ? 1 : 0; };
+    if(filters.sort === 'plan'){
+      rows.sort(function(a,b){ return cmp(a.plan||'9999-99-99', b.plan||'9999-99-99'); });
+    } else if(filters.sort === 'owner'){
+      rows.sort(function(a,b){ return cmp(a.owner||'', b.owner||''); });
+    } else if(filters.sort === 'category'){
+      rows.sort(function(a,b){ return cmp(a.category||'', b.category||''); });
+    } else if(filters.sort === 'status'){
+      rows.sort(function(a,b){ return STATUS_KEYS.indexOf(a.status) - STATUS_KEYS.indexOf(b.status); });
+    } else {
+      rows.sort(function(a,b){
+        var ao = isOpen(a) ? 0 : 1, bo = isOpen(b) ? 0 : 1;
+        if(ao !== bo) return ao - bo;
+        if(ao === 0) return cmp(a.plan||'9999-99-99', b.plan||'9999-99-99');
+        return cmp(b.actual||'', a.actual||'');
+      });
+    }
+    return rows;
+  }
+
+  function statusBadge(st){
+    var s = STATUS[st] || STATUS.todo;
+    return '<span class="badge '+s.cls+'">'+s.label+'</span>';
+  }
+
+  function renderTable(){
+    var rows = filteredRows();
+    var tb = $('#tbody');
+
+    if(!rows.length){
+      var total = tasksOfWeek(viewWeek).length;
+      var html;
+      if(total === 0){
+        html = '<div class="empty"><div class="big">本周还没有任务</div>' +
+               '<div class="hint">点击右上角「＋ 新增任务」开始记录本周工作<br/>新增后，未完成的任务会在下周自动延续</div>' +
+               '<button class="btn primary" id="emptyAdd">＋ 新增第一条任务</button></div>';
+      } else {
+        html = '<div class="empty"><div class="big">没有符合筛选条件的任务</div>' +
+               '<div class="hint">试试调整筛选条件或清空搜索关键词</div>' +
+               '<button class="btn" id="clearFilter">清空筛选</button></div>';
+      }
+      tb.innerHTML = '<tr><td colspan="7" style="padding:0;border:0">'+html+'</td></tr>';
+      return;
+    }
+
+    tb.innerHTML = rows.map(function(t){
+      var c = catColor(t.category);
+      var s = STATUS[t.status] || STATUS.todo;
+      var over = isOverdue(t);
+      var overDays = over ? diffDays(t.plan, todayDs()) : 0;
+
+      var sub = [];
+      if(t.weeks.length > 1){
+        sub.push('<span class="chip">延续自 '+md(t.weeks[0])+' · 第 '+t.weeks.length+' 周</span>');
+      }
+      if(t.status === 'done' && t.plan && t.actual){
+        var dv = diffDays(t.plan, t.actual);
+        if(dv <= 0) sub.push('<span class="chip" style="color:#0d8f52">按期完成</span>');
+        else sub.push('<span class="chip" style="color:#c07600">超期 '+dv+' 天完成</span>');
+      }
+
+      var actualCell = t.actual
+        ? '<span class="date">'+md(t.actual)+'</span>'
+        : '<span class="muted">—</span>';
+
+      var planCell = t.plan
+        ? '<span class="date'+(over?' over':'')+'">'+md(t.plan)+
+          (over ? '<small>逾期 '+overDays+' 天</small>' : '')+'</span>'
+        : '<span class="muted">—</span>';
+
+      var initial = (t.owner||'?').slice(0,1);
+      var avColor = CAT_COLORS[(t.owner||'').length % CAT_COLORS.length].fg;
+
+      return '<tr data-id="'+t.id+'" class="'+(t.status==='done'?'is-done':'')+'">' +
+        '<td><span class="cat" style="background:'+c.bg+';color:'+c.fg+'">'+esc(t.category||'未分类')+'</span></td>' +
+        '<td><div class="content">'+esc(t.content)+'</div>' +
+          (sub.length ? '<div class="sub">'+sub.join('')+'</div>' : '')+'</td>' +
+        '<td><div class="owner"><span class="avatar" style="background:'+avColor+'">'+esc(initial)+'</span>'+
+          '<span>'+esc(t.owner||'—')+'</span></div></td>' +
+        '<td>' + statusBadge(t.status) +
+          (t.note ? '<div class="note">'+esc(t.note)+'</div>' : '') + '</td>' +
+        '<td>'+planCell+'</td>' +
+        '<td>'+actualCell+'</td>' +
+        '<td><div class="row-act">' +
+          '<button class="icon" data-act="edit" title="编辑">'+
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>'+
+          '</button>' +
+          '<button class="icon del" data-act="del" title="删除">'+
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'+
+          '</button>' +
+        '</div></td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function renderFilters(){
+    var cats = state.categories.slice();
+    tasksOfWeek(viewWeek).forEach(function(t){
+      if(t.category && cats.indexOf(t.category) === -1) cats.push(t.category);
+    });
+    var cur = filters.category;
+    $('#fCategory').innerHTML = '<option value="">全部分类</option>' +
+      cats.map(function(c){ return '<option value="'+esc(c)+'">'+esc(c)+'</option>'; }).join('');
+    $('#fCategory').value = cur;
+
+    var owners = [];
+    state.owners.concat(tasksOfWeek(viewWeek).map(function(t){ return t.owner; })).forEach(function(o){
+      if(o && owners.indexOf(o) === -1) owners.push(o);
+    });
+    var curO = filters.owner;
+    $('#fOwner').innerHTML = '<option value="">全部负责人</option>' +
+      owners.map(function(o){ return '<option value="'+esc(o)+'">'+esc(o)+'</option>'; }).join('');
+    $('#fOwner').value = curO;
+
+    // 弹窗里的分类和负责人候选
+    $('#fCat').innerHTML = state.categories.map(function(c){
+      return '<option value="'+esc(c)+'">'+esc(c)+'</option>';
+    }).join('');
+    $('#ownerList').innerHTML = owners.map(function(o){
+      return '<option value="'+esc(o)+'"></option>';
+    }).join('');
+  }
+
+  function render(){
+    renderTop();
+    renderStats();
+    renderNotices();
+    renderFilters();
+    renderTable();
+  }
+
+  /* ================= 弹窗：任务 ================= */
+  var editingId = null;
+  var _planAutoDefault = ''; // 未手动修改计划时限时，跟随起始周联动
+
+  function openTaskModal(task){
+    editingId = task ? task.id : null;
+    $('#mTitle').textContent = task ? '编辑任务' : ('新增任务 · ' + weekName() + '（' + md(viewWeek) + ' 起）');
+    $('#mDelete').classList.toggle('hidden', !task);
+    $('#mDelete').dataset.confirm = '0';
+    $('#mDelete').textContent = '删除任务';
+
+    // 起始时间：新增时可选；编辑时显示但锁定，归属周保持不变
+    if(task){
+      $('#fStart').value = task.weeks[0] || viewWeek;
+      $('#fStart').disabled = true;
+      $('#startWeekInfo').textContent = '已有任务不可修改归属周（起始 ' + md(task.weeks[0] || viewWeek) +
+        '，已出现 ' + task.weeks.length + ' 周）';
+      _planAutoDefault = '';
+    } else {
+      $('#fStart').value = viewWeek;
+      $('#fStart').disabled = false;
+      _planAutoDefault = addDays(viewWeek, 6);
+      updateStartWeekInfo();
+    }
+    $('#fPlan').value = task ? (task.plan||'') : _planAutoDefault;
+
+    var cat = task ? task.category : (state.categories[0] || '其他');
+    var seg = STATUS_KEYS.map(function(k){
+      return '<button type="button" data-v="'+k+'" class="'+( (task? task.status : 'todo') === k ? 'active':'')+'">'+STATUS[k].label+'</button>';
+    }).join('');
+    $('#fStatusSeg').innerHTML = seg;
+
+    $('#fCat').value = cat;
+    if($('#fCat').value !== cat){
+      // 分类不在列表中，临时补一个
+      var opt = document.createElement('option');
+      opt.value = cat; opt.textContent = cat;
+      $('#fCat').appendChild(opt);
+      $('#fCat').value = cat;
+    }
+    $('#fOwnerInput').value = task ? (task.owner||'') : '';
+    $('#fContent').value = task ? task.content : '';
+    $('#fNote').value = task ? (task.note||'') : '';
+    $('#fPlan').value = task ? (task.plan||'') : addDays(viewWeek, 6);
+    $('#fActual').value = task ? (task.actual||'') : '';
+
+    $('#taskMask').classList.remove('hidden');
+    setTimeout(function(){
+      if(task && isOpen(task)) $('#fNote').focus();
+      else $('#fContent').focus();
+    }, 60);
+  }
+
+  function closeTaskModal(){
+    $('#taskMask').classList.add('hidden');
+    editingId = null;
+  }
+
+  function currentStatusFromSeg(){
+    var b = $('#fStatusSeg .active');
+    return b ? b.dataset.v : 'todo';
+  }
+
+  function saveTask(){
+    var content = $('#fContent').value.trim();
+    if(!content){ toast('请填写工作内容'); $('#fContent').focus(); return; }
+    var owner = $('#fOwnerInput').value.trim();
+    if(!owner){ toast('请填写负责人'); $('#fOwnerInput').focus(); return; }
+    var isNew = !editingId;
+
+    var status = currentStatusFromSeg();
+    var plan = $('#fPlan').value || addDays(viewWeek, 6);
+    var actual = $('#fActual').value;
+    if(status === 'done' && !actual) actual = todayDs();
+
+    var payload = {
+      category: $('#fCat').value || '其他',
+      content: content,
+      owner: owner,
+      status: status,
+      note: $('#fNote').value.trim(),
+      plan: plan,
+      actual: actual,
+      updatedAt: Date.now()
+    };
+
+    var startWeek = viewWeek;
+    if(isNew){
+      startWeek = weekKeyOf($('#fStart').value || viewWeek);
+    }
+
+    if(editingId){
+      var t = state.tasks.filter(function(x){ return x.id === editingId; })[0];
+      if(t) Object.assign(t, payload);
+    } else {
+      state.tasks.push(Object.assign({ id: uid(), weeks: [startWeek], createdAt: Date.now() }, payload));
+      if(startWeek !== viewWeek){
+        viewWeek = startWeek;
+        pendingNotices = [];
+      }
+    }
+
+    if(state.owners.indexOf(owner) === -1) state.owners.push(owner);
+    if(state.categories.indexOf(payload.category) === -1) state.categories.push(payload.category);
+
+    save();
+    closeTaskModal();
+    render();
+    toast(isNew ? ('任务已添加至 ' + weekLabel(startWeek)) : '已保存');
+  }
+
+  function deleteTask(id){
+    state.tasks = state.tasks.filter(function(t){ return t.id !== id; });
+    save();
+    render();
+    toast('任务已删除');
+  }
+
+  /* ================= 设置 ================= */
+  function openSettings(){
+    renderSettings();
+    $('#setMask').classList.remove('hidden');
+  }
+  function renderSettings(){
+    $('#storeStatus').innerHTML = SERVER_MODE
+      ? '✅ <b style="color:var(--green)">同目录文件存储</b> · task-data.json（跨电脑可用）'
+      : 'ℹ️ <b style="color:var(--orange)">浏览器本地存储</b> · 仅本机有效';
+    $('#catList').innerHTML = state.categories.map(function(c,i){
+      return '<span>'+esc(c)+'<b data-cat="'+i+'" title="删除">×</b></span>';
+    }).join('') || '<span style="color:#b6bfcf;border:0;background:none">暂无分类</span>';
+
+    $('#ownerTagList').innerHTML = state.owners.map(function(o,i){
+      return '<span>'+esc(o)+'<b data-owner="'+i+'" title="删除">×</b></span>';
+    }).join('') || '<span style="color:#b6bfcf;border:0;background:none">暂无常用负责人</span>';
+  }
+
+  /* ================= 导出 ================= */
+  function download(name, content, type){
+    var blob = new Blob([content], { type: type || 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1500);
+  }
+
+  function weekName(){
+    var iw = isoWeek(viewWeek);
+    return iw.year + '年第' + iw.week + '周';
+  }
+
+  function weekLabel(wk){
+    var iw = isoWeek(wk);
+    return iw.year + '年第' + iw.week + '周（' + md(wk) + ' — ' + md(addDays(wk, 6)) + '）';
+  }
+
+  function updateStartWeekInfo(){
+    var wk = weekKeyOf($('#fStart').value || viewWeek);
+    var cur = weekKeyOf(todayDs());
+    var extra = wk === cur ? '（本周）' : (wk < cur ? '（历史周）' : '（未来周）');
+    $('#startWeekInfo').textContent = '任务将归属到 ' + weekLabel(wk) + extra;
+  }
+
+  function exportMarkdown(){
+    var rows = tasksOfWeek(viewWeek).slice().sort(function(a,b){
+      var ao = isOpen(a)?0:1, bo = isOpen(b)?0:1;
+      if(ao!==bo) return ao-bo;
+      return (a.plan||'9999').localeCompare(b.plan||'9999');
+    });
+    if(!rows.length){ toast('本周没有任务可导出'); return; }
+
+    var total = rows.length;
+    var done = rows.filter(function(t){ return t.status==='done'; }).length;
+    var rate = Math.round(done/total*100);
+
+    var lines = [];
+    lines.push('## 部门周任务（' + weekName() + '）');
+    lines.push('');
+    lines.push('**周期：**' + ymd(viewWeek) + ' — ' + ymd(addDays(viewWeek,6)));
+    lines.push('');
+    lines.push('**完成情况：**共 ' + total + ' 项，已完成 ' + done + ' 项，完成率 ' + rate + '%');
+    lines.push('');
+    lines.push('| 任务分类 | 工作内容 | 负责人 | 工作进展 | 计划完成时限 | 实际完成时限 |');
+    lines.push('| --- | --- | --- | --- | --- | --- |');
+    rows.forEach(function(t){
+      var p = STATUS[t.status].label + (t.note ? '（' + t.note + '）' : '');
+      lines.push('| ' + [t.category||'', t.content||'', t.owner||'', p,
+        t.plan||'—', t.actual||'—'].map(function(x){ return String(x).replace(/\|/g,'\\|').replace(/\n/g,' '); }).join(' | ') + ' |');
+    });
+    lines.push('');
+    var undone = rows.filter(isOpen);
+    if(undone.length){
+      lines.push('**未完成任务（结转下周）：**');
+      lines.push('');
+      undone.forEach(function(t,i){
+        lines.push((i+1) + '. ' + t.content + '（' + (t.owner||'未指派') + '，计划 ' + (t.plan? md(t.plan):'未定') + '）');
+      });
+      lines.push('');
+    }
+
+    download('周任务_' + viewWeek + '.md', lines.join('\n'), 'text/markdown;charset=utf-8');
+    toast('周报已导出');
+  }
+
+  function exportCSV(){
+    var rows = tasksOfWeek(viewWeek);
+    if(!rows.length){ toast('本周没有任务可导出'); return; }
+    var head = ['任务分类','工作内容','负责人','工作进展','进展说明','计划完成时限','实际完成时限','所属周'];
+    var esc2 = function(v){ return '"' + String(v==null?'':v).replace(/"/g,'""') + '"'; };
+    var lines = [head.map(esc2).join(',')];
+    rows.forEach(function(t){
+      lines.push([t.category, t.content, t.owner, STATUS[t.status].label, t.note||'', t.plan||'', t.actual||'', viewWeek]
+        .map(esc2).join(','));
+    });
+    download('周任务_' + viewWeek + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv;charset=utf-8');
+    toast('CSV 已导出，可直接用 Excel 打开');
+  }
+
+  function exportJSON(){
+    var data = JSON.stringify({ exportedAt: new Date().toISOString(), version: 1, state: state }, null, 2);
+    download('部门任务备份_' + todayDs() + '.json', data, 'application/json');
+    toast('备份已导出');
+  }
+
+  function importJSON(file){
+    var reader = new FileReader();
+    reader.onload = function(){
+      try {
+        var d = JSON.parse(reader.result);
+        var s = d.state || d;
+        if(!s || !Array.isArray(s.tasks)) throw new Error('格式不正确');
+        if(!confirm('导入将覆盖当前全部数据，确认继续？')) return;
+        applyStateData(s);
+        save();
+        viewWeek = weekKeyOf(todayDs());
+        render();
+        toast('数据已恢复');
+      } catch(e){
+        toast('导入失败：文件格式不正确');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ================= 交互绑定 ================= */
+  function toast(msg){
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._tm);
+    el._tm = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+  }
+
+  // 周切换
+  $('#prevWeek').addEventListener('click', function(){
+    viewWeek = addDays(viewWeek, -7);
+    pendingNotices = [];
+    render();
+  });
+  $('#nextWeek').addEventListener('click', function(){
+    viewWeek = addDays(viewWeek, 7);
+    pendingNotices = [];
+    render();
+  });
+  $('#btnToday').addEventListener('click', function(){
+    viewWeek = weekKeyOf(todayDs());
+    pendingNotices = [];
+    render();
+    toast('已回到本周');
+  });
+
+  // 新增
+  $('#btnAdd').addEventListener('click', function(){ openTaskModal(null); });
+
+  // 统计卡片筛选
+  $('#statRow').addEventListener('click', function(e){
+    var card = e.target.closest('.stat');
+    if(!card || !card.dataset.key) return;
+    var key = card.dataset.key;
+    filters.status = (filters.status === key) ? '' : key;
+    $('#fStatus').value = filters.status;
+    render();
+  });
+
+  // 提示条操作
+  $('#noticeRow').addEventListener('click', function(e){
+    var btn = e.target.closest('[data-act]');
+    if(!btn) return;
+    if(btn.dataset.act === 'nohint'){
+      try { localStorage.setItem(STORE_KEY + ':nohint', '1'); } catch(err){}
+      renderNotices();
+      return;
+    }
+    if(btn.dataset.act === 'carry'){
+      var n = 0;
+      state.tasks.forEach(function(t){
+        if(isOpen(t) && lastWeekOf(t) < viewWeek){ if(carryTo(t, viewWeek)) n++; }
+      });
+      save();
+      pendingNotices = n ? [{ type:'ok', text:'已将 '+n+' 项未完成任务延续到本周' }] : [];
+      render();
+      toast(n ? ('已延续 ' + n + ' 项任务') : '没有需要延续的任务');
+    }
+  });
+
+  // 表格操作
+  $('#tbody').addEventListener('click', function(e){
+    if(e.target.id === 'emptyAdd'){ openTaskModal(null); return; }
+    if(e.target.id === 'clearFilter'){
+      filters = { q:'', category:'', owner:'', status:'', sort:'default', hideDone:false };
+      $('#fSearch').value = ''; $('#fCategory').value = ''; $('#fOwner').value = '';
+      $('#fStatus').value = ''; $('#fSort').value = 'default'; $('#hideDone').checked = false;
+      render(); return;
+    }
+    var btn = e.target.closest('[data-act]');
+    if(!btn) return;
+    var tr = btn.closest('tr');
+    if(!tr) return;
+    var id = tr.dataset.id;
+    var act = btn.dataset.act;
+
+    if(act === 'edit'){
+      var t = state.tasks.filter(function(x){ return x.id === id; })[0];
+      if(t) openTaskModal(t);
+    } else if(act === 'del'){
+      if(btn.dataset.confirm === '1'){
+        deleteTask(id);
+      } else {
+        btn.dataset.confirm = '1';
+        btn.classList.add('confirm');
+        btn.innerHTML = '确认删除';
+        btn.dataset.timer = '1';
+        setTimeout(function(){
+          btn.dataset.confirm = '0';
+          btn.classList.remove('confirm');
+          btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+        }, 3000);
+      }
+    }
+  });
+
+  // 双击行快速编辑
+  $('#tbody').addEventListener('dblclick', function(e){
+    var tr = e.target.closest('tr[data-id]');
+    if(!tr) return;
+    var t = state.tasks.filter(function(x){ return x.id === tr.dataset.id; })[0];
+    if(t) openTaskModal(t);
+  });
+
+  // 筛选
+  $('#fSearch').addEventListener('input', function(e){ filters.q = e.target.value.trim(); render(); });
+  $('#fCategory').addEventListener('change', function(e){ filters.category = e.target.value; render(); });
+  $('#fOwner').addEventListener('change', function(e){ filters.owner = e.target.value; render(); });
+  $('#fStatus').addEventListener('change', function(e){ filters.status = e.target.value; render(); });
+  $('#fSort').addEventListener('change', function(e){ filters.sort = e.target.value; render(); });
+  $('#hideDone').addEventListener('change', function(e){ filters.hideDone = e.target.checked; render(); });
+
+  // 弹窗通用关闭
+  $$('[data-close]').forEach(function(b){
+    b.addEventListener('click', function(){
+      $('#taskMask').classList.add('hidden');
+      $('#setMask').classList.add('hidden');
+      editingId = null;
+    });
+  });
+  $('#taskMask').addEventListener('click', function(e){
+    if(e.target === $('#taskMask')) closeTaskModal();
+  });
+  $('#setMask').addEventListener('click', function(e){
+    if(e.target === $('#setMask')) $('#setMask').classList.add('hidden');
+  });
+
+  // 状态分段
+  $('#fStatusSeg').addEventListener('click', function(e){
+    var b = e.target.closest('button');
+    if(!b) return;
+    $$('#fStatusSeg button').forEach(function(x){ x.classList.remove('active'); });
+    b.classList.add('active');
+    if(b.dataset.v === 'done' && !$('#fActual').value){
+      $('#fActual').value = todayDs();
+    }
+  });
+
+  // 起始时间变更：更新归属周提示，计划时限未手动改过时联动跟随
+  $('#fStart').addEventListener('change', function(){
+    if(this.disabled) return;
+    var wk = weekKeyOf(this.value || viewWeek);
+    if(!$('#fPlan').value || $('#fPlan').value === _planAutoDefault){
+      _planAutoDefault = addDays(wk, 6);
+      $('#fPlan').value = _planAutoDefault;
+    }
+    updateStartWeekInfo();
+  });
+
+  $('#mSave').addEventListener('click', saveTask);
+  $('#mDelete').addEventListener('click', function(){
+    if(!editingId) return;
+    if(this.dataset.confirm === '1'){ deleteTask(editingId); closeTaskModal(); }
+    else {
+      this.dataset.confirm = '1';
+      this.textContent = '再点一次确认删除';
+      var self = this;
+      setTimeout(function(){ self.dataset.confirm = '0'; self.textContent = '删除任务'; }, 3000);
+    }
+  });
+
+  // 快捷键
+  document.addEventListener('keydown', function(e){
+    if(e.key === 'Escape'){
+      $('#taskMask').classList.add('hidden');
+      $('#setMask').classList.add('hidden');
+      $('#exportMenu').classList.add('hidden');
+    }
+    if((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !$('#taskMask').classList.contains('hidden')){
+      saveTask();
+    }
+    if((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'){
+      e.preventDefault();
+      $('#fSearch').focus();
+    }
+  });
+
+  // 导出菜单
+  $('#btnExport').addEventListener('click', function(e){
+    e.stopPropagation();
+    $('#exportMenu').classList.toggle('hidden');
+  });
+  document.addEventListener('click', function(){ $('#exportMenu').classList.add('hidden'); });
+  $('#exportMenu').addEventListener('click', function(e){
+    var b = e.target.closest('[data-act]');
+    if(!b) return;
+    var act = b.dataset.act;
+    $('#exportMenu').classList.add('hidden');
+    if(act === 'md') exportMarkdown();
+    else if(act === 'csv') exportCSV();
+    else if(act === 'json') exportJSON();
+    else if(act === 'import') $('#fileInput').click();
+  });
+  $('#fileInput').addEventListener('change', function(e){
+    if(e.target.files && e.target.files[0]) importJSON(e.target.files[0]);
+    e.target.value = '';
+  });
+
+  // 设置
+  $('#btnSettings').addEventListener('click', openSettings);
+  $('#addCat').addEventListener('click', addCategory);
+  $('#newCat').addEventListener('keydown', function(e){ if(e.key === 'Enter') addCategory(); });
+  $('#addOwner').addEventListener('click', addOwner);
+  $('#newOwner').addEventListener('keydown', function(e){ if(e.key === 'Enter') addOwner(); });
+
+  function addCategory(){
+    var v = $('#newCat').value.trim();
+    if(!v) return;
+    if(state.categories.indexOf(v) === -1) state.categories.push(v);
+    $('#newCat').value = '';
+    save(); renderSettings(); renderFilters();
+  }
+  function addOwner(){
+    var v = $('#newOwner').value.trim();
+    if(!v) return;
+    if(state.owners.indexOf(v) === -1) state.owners.push(v);
+    $('#newOwner').value = '';
+    save(); renderSettings(); renderFilters();
+  }
+
+  $('#catList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-cat]');
+    if(!b) return;
+    var i = +b.dataset.cat;
+    var name = state.categories[i];
+    var used = state.tasks.filter(function(t){ return t.category === name; }).length;
+    if(used > 0){
+      toast('该分类下还有 ' + used + ' 项任务，无法删除');
+      return;
+    }
+    state.categories.splice(i, 1);
+    save(); renderSettings(); renderFilters(); render();
+  });
+  $('#ownerTagList').addEventListener('click', function(e){
+    var b = e.target.closest('[data-owner]');
+    if(!b) return;
+    state.owners.splice(+b.dataset.owner, 1);
+    save(); renderSettings(); renderFilters();
+  });
+
+  $('#btnReset').addEventListener('click', function(){
+    if(this.dataset.confirm === '1'){
+      state.tasks = [];
+      state.owners = [];
+      save();
+      this.dataset.confirm = '0';
+      this.textContent = '清空全部数据';
+      $('#setMask').classList.add('hidden');
+      render();
+      toast('全部任务已清空');
+    } else {
+      this.dataset.confirm = '1';
+      this.textContent = '再点一次确认清空';
+      var self = this;
+      setTimeout(function(){ self.dataset.confirm = '0'; self.textContent = '清空全部数据'; }, 3000);
+    }
+  });
+
+  /* ================= 启动 ================= */
+  boot();
+
+  // 跨天打开时提醒（可选）
+  window.addEventListener('focus', function(){
+    var real = weekKeyOf(todayDs());
+    if(real !== weekKeyOf(viewWeek) && viewWeek !== real){
+      // 不做自动跳转，避免打断用户查看历史
+    }
+  });
+
+})();
+</script>
+</body>
+</html>
