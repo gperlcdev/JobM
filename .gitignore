@@ -2,8 +2,11 @@
 task-data.json
 task-data.json.tmp
 
-# 运行产物
+# 运行产物（含管理员密码，严禁上传）
+jobm-config.json
+jobm-config.json.tmp
 server.log
+*.tmp
 __pycache__/
 *.pyc
 

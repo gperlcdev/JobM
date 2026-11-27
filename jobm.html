@@ -230,6 +230,24 @@
   .hintline{font-size:12px;color:var(--text3);margin-top:-4px;margin-bottom:14px}
   .storeline{font-size:13px;padding:8px 11px;border-radius:8px;background:#f6f8fc;border:1px solid var(--line);color:var(--text2)}
 
+  /* ---------- 身份 / 登录 ---------- */
+  .who{
+    display:flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid var(--line2);
+    border-radius:8px;background:#f8fafc;font-size:12.5px;color:var(--text2);white-space:nowrap;
+  }
+  .who b{color:var(--text);font-weight:600}
+  .who .role{font-size:11px;padding:1px 6px;border-radius:10px;background:var(--brandsoft);color:var(--brand)}
+  .who .role.user{background:#eef1f7;color:var(--text2)}
+  .loginbox{width:min(460px,100%)}
+  .login-tabs{display:flex;gap:6px;margin-bottom:18px}
+  .login-tabs button{
+    flex:1;border:1px solid var(--line2);background:#fff;color:var(--text2);
+    padding:8px;border-radius:8px;cursor:pointer;font-size:13px;transition:.15s;
+  }
+  .login-tabs button.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+  .login-err{color:var(--red);font-size:12.5px;min-height:18px;margin-top:8px}
+  .icon.stsup:hover{background:var(--greensoft);color:var(--green);border-color:#cde9d9}
+
   /* 导出菜单 */
   .menu-wrap{position:relative}
   .menu{
@@ -292,6 +310,8 @@
     </div>
 
     <div class="head-actions">
+      <div class="who hidden" id="whoami"></div>
+      <button class="btn hidden" id="btnLogout">退出</button>
       <button class="btn" id="btnToday">回到本周</button>
       <div class="menu-wrap">
         <button class="btn" id="btnExport">导出 ▾</button>
@@ -355,6 +375,40 @@
         <tbody id="tbody"></tbody>
       </table>
     </div>
+  </div>
+</div>
+
+<!-- 登录弹窗 -->
+<div class="mask hidden" id="loginMask">
+  <div class="modal loginbox">
+    <header>
+      <h2>JobM · 登录</h2>
+    </header>
+    <div class="body">
+      <div class="login-tabs">
+        <button type="button" id="tabAdmin" class="active">管理员</button>
+        <button type="button" id="tabUser">成员登录</button>
+      </div>
+      <div id="adminPane">
+        <div class="frow">
+          <label>管理员密码</label>
+          <input type="password" id="loginPwd" placeholder="请输入启动窗口显示的密码" />
+        </div>
+        <div class="hintline">启动服务的人为系统管理员，拥有全部权限；密码显示在启动窗口。</div>
+      </div>
+      <div id="userPane" class="hidden">
+        <div class="frow">
+          <label>选择身份</label>
+          <select id="loginName"></select>
+        </div>
+        <div class="hintline">成员可查看全部任务，但只能更新「负责人 = 自己」的任务状态，不能修改或删除任务。</div>
+      </div>
+      <div class="login-err" id="loginErr"></div>
+    </div>
+    <footer>
+      <div class="spacer"></div>
+      <button class="btn primary" id="btnLogin">登录</button>
+    </footer>
   </div>
 </div>
 
@@ -472,7 +526,10 @@
 
   /* ================= 基础工具 ================= */
   var STORE_KEY = 'dept-weekly-task-manager.v1';
-  var SERVER_MODE = false; // true = 同目录文件存储（task-data.json，由 task-server.py 提供）
+  var SERVER_MODE = false; // true = 网络文件存储（task-data.json，由 task-server.py 提供）
+  var SESSION = { role:'guest', name:'' };
+  var loginTab = 'admin';
+  var baselineStatus = {};  // 成员加载时的状态快照，用于识别本人改动
   var $ = function(s,r){ return (r||document).querySelector(s); };
   var $$ = function(s,r){ return Array.prototype.slice.call((r||document).querySelectorAll(s)); };
   var pad = function(n){ return n<10 ? '0'+n : ''+n; };
@@ -518,6 +575,10 @@
     {bg:'#fdeef2',fg:'#c33a63'}
   ];
 
+  // 直接双击打开时视为本机管理员；网络模式下只有管理员会话拥有全部权限
+  function isAdmin(){ return !SERVER_MODE || SESSION.role === 'admin'; }
+  function canEdit(t){ return isAdmin() || (t && (t.owner||'').trim() === SESSION.name); }
+
   function isOpen(t){ return t.status !== 'done' && t.status !== 'canceled'; }
   function isOverdue(t){
     return isOpen(t) && !!t.plan && t.plan < todayDs();
@@ -549,9 +610,10 @@
   }
 
   function save(){
-    // localStorage 始终写入兜底（file:// 直开时是唯一存储；文件模式下作为备份）
+    // localStorage 始终写入兜底（file:// 直开时是唯一存储；网络模式下作为备份）
     try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){}
-    if(SERVER_MODE) putToServer();
+    // 普通成员不提交整份数据，服务端只允许通过 /api/status 改本人任务状态
+    if(SERVER_MODE && isAdmin()) putToServer();
   }
 
   var _lastFailToast = 0;
@@ -563,8 +625,10 @@
         headers:{ 'Content-Type':'application/json' },
         body: JSON.stringify(state)
       }).then(function(r){
+        if(r.status === 401){ showLogin(); throw new Error('unauthorized'); }
         if(!r.ok) throw new Error('http ' + r.status);
-      }).catch(function(){
+      }).catch(function(e){
+        if(e && e.message === 'unauthorized') return;
         var now = Date.now();
         if(now - _lastFailToast > 4000){
           _lastFailToast = now;
@@ -583,23 +647,103 @@
     seed();
   }
 
-  // 启动：优先探测同目录文件存储服务（task-server.py），失败则回退浏览器存储
+  /* ================= 登录 / 会话 ================= */
+  // 启动：先查会话；未登录弹登录框；服务不可达则回退浏览器存储（双击打开）
   function boot(){
+    if(location.protocol === 'file:'){ localMode(); return; }
+    fetch('/api/session', { cache:'no-store' }).then(function(r){
+      if(!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }).then(function(s){
+      SERVER_MODE = true;
+      if(s.authenticated){
+        SESSION = { role:s.role, name:s.name };
+        loadServerData();
+      } else {
+        showLogin();
+      }
+    }).catch(function(){
+      localMode();
+    });
+  }
+
+  function localMode(){
+    SERVER_MODE = false;
+    SESSION = { role:'admin', name:'本机' };
+    load();
+    autoCarry();
+    applyPermissions();
+    render();
+  }
+
+  function loadServerData(){
     fetch('/api/data', { cache:'no-store' }).then(function(r){
+      if(r.status === 401){ showLogin(); throw new Error('unauthorized'); }
       if(!r.ok) throw new Error('http ' + r.status);
       return r.json();
     }).then(function(d){
-      SERVER_MODE = true;
       applyStateData(d);
       if(!state.tasks.length && !state.meta.seeded) seed();
+      baselineStatus = {};
+      state.tasks.forEach(function(t){ baselineStatus[t.id] = t.status; });
       autoCarry();
+      applyPermissions();
       render();
-      toast('文件存储模式：task-data.json（同目录）');
-    }).catch(function(){
-      load();
-      autoCarry();
-      render();
+      toast(isAdmin() ? '管理员模式 · task-data.json 网络共享'
+                      : ('欢迎，' + SESSION.name + ' · 仅可更新本人任务状态'));
+    }).catch(function(e){
+      if(e && e.message === 'unauthorized') return;
+      toast('读取数据失败，请刷新页面重试');
     });
+  }
+
+  function showLogin(){
+    $('#loginMask').classList.remove('hidden');
+    $('#loginErr').textContent = '';
+    fetch('/api/identities', { cache:'no-store' }).then(function(r){ return r.json(); }).then(function(d){
+      var names = d.names || [];
+      $('#loginName').innerHTML = names.map(function(n){
+        return '<option value="'+esc(n)+'">'+esc(n)+'</option>';
+      }).join('');
+    }).catch(function(){});
+  }
+
+  function doLogin(){
+    var payload = loginTab === 'admin'
+      ? { password: $('#loginPwd').value }
+      : { name: $('#loginName').value };
+    $('#loginErr').textContent = '';
+    fetch('/api/login', {
+      method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(payload)
+    }).then(function(r){
+      return r.json().then(function(d){ return { ok:r.ok, d:d }; });
+    }).then(function(res){
+      if(!res.ok){ $('#loginErr').textContent = res.d.error || '登录失败'; return; }
+      SESSION = res.d.session;
+      $('#loginMask').classList.add('hidden');
+      loadServerData();
+    }).catch(function(){ $('#loginErr').textContent = '无法连接服务，请确认服务仍在运行'; });
+  }
+
+  function doLogout(){
+    fetch('/api/logout', { method:'POST' }).catch(function(){}).then(function(){ location.reload(); });
+  }
+
+  // 成员更新状态：单条提交，服务端校验归属，返回最新任务对象
+  function postStatus(id, status){
+    fetch('/api/status', {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body:JSON.stringify({ id:id, status:status })
+    }).then(function(r){
+      return r.json().then(function(d){ return { ok:r.ok, d:d }; });
+    }).then(function(res){
+      if(!res.ok){ toast(res.d.error || '更新失败'); return; }
+      var t = state.tasks.filter(function(x){ return x.id === id; })[0];
+      if(t){ Object.assign(t, res.d.task); baselineStatus[id] = t.status; }
+      closeTaskModal();
+      render();
+      toast('任务状态已更新');
+    }).catch(function(){ toast('更新失败，请确认服务仍在运行'); });
   }
 
   function seed(){
@@ -736,8 +880,8 @@
       if(!has){
         items.push({
           type:'warn',
-          text:'该周还没有任务记录。可以把本周未完成的任务延续过来，作为下周计划。',
-          action:{ label:'延续未完成任务到此周', act:'carry' }
+          text:'该周还没有任务记录。' + (isAdmin() ? '可以把本周未完成的任务延续过来，作为下周计划。' : '请联系管理员安排本周任务。'),
+          action: isAdmin() ? { label:'延续未完成任务到此周', act:'carry' } : null
         });
       } else {
         items.push({ type:'info', text:'该周为未来周，可提前规划任务；到期后未完成项会自动继续顺延。' });
@@ -820,8 +964,10 @@
       var html;
       if(total === 0){
         html = '<div class="empty"><div class="big">本周还没有任务</div>' +
-               '<div class="hint">点击右上角「＋ 新增任务」开始记录本周工作<br/>新增后，未完成的任务会在下周自动延续</div>' +
-               '<button class="btn primary" id="emptyAdd">＋ 新增第一条任务</button></div>';
+               '<div class="hint">' + (isAdmin()
+                 ? '点击右上角「＋ 新增任务」开始记录本周工作<br/>新增后，未完成的任务会在下周自动延续'
+                 : '本周暂无任务安排，请等待管理员添加') + '</div>' +
+               (isAdmin() ? '<button class="btn primary" id="emptyAdd">＋ 新增第一条任务</button>' : '') + '</div>';
       } else {
         html = '<div class="empty"><div class="big">没有符合筛选条件的任务</div>' +
                '<div class="hint">试试调整筛选条件或清空搜索关键词</div>' +
@@ -859,6 +1005,22 @@
       var initial = (t.owner||'?').slice(0,1);
       var avColor = CAT_COLORS[(t.owner||'').length % CAT_COLORS.length].fg;
 
+      var acts = [];
+      if(isAdmin()){
+        acts.push('<button class="icon" data-act="edit" title="编辑">'+
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>'+
+        '</button>');
+        acts.push('<button class="icon del" data-act="del" title="删除">'+
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'+
+        '</button>');
+      } else if(canEdit(t)){
+        acts.push('<button class="icon stsup" data-act="status" title="更新状态">'+
+          '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>'+
+        '</button>');
+      } else {
+        acts.push('<span class="muted" style="font-size:12px">只读</span>');
+      }
+
       return '<tr data-id="'+t.id+'" class="'+(t.status==='done'?'is-done':'')+'">' +
         '<td><span class="cat" style="background:'+c.bg+';color:'+c.fg+'">'+esc(t.category||'未分类')+'</span></td>' +
         '<td><div class="content">'+esc(t.content)+'</div>' +
@@ -869,14 +1031,7 @@
           (t.note ? '<div class="note">'+esc(t.note)+'</div>' : '') + '</td>' +
         '<td>'+planCell+'</td>' +
         '<td>'+actualCell+'</td>' +
-        '<td><div class="row-act">' +
-          '<button class="icon" data-act="edit" title="编辑">'+
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>'+
-          '</button>' +
-          '<button class="icon del" data-act="del" title="删除">'+
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>'+
-          '</button>' +
-        '</div></td>' +
+        '<td><div class="row-act">' + acts.join('') + '</div></td>' +
       '</tr>';
     }).join('');
   }
@@ -909,6 +1064,26 @@
     }).join('');
   }
 
+  // 按身份收敛界面：成员看不到新增/设置/备份恢复/删除
+  function applyPermissions(){
+    var admin = isAdmin();
+    $('#btnAdd').classList.toggle('hidden', !admin);
+    $('#btnSettings').classList.toggle('hidden', !admin);
+    $$('#exportMenu [data-act="json"], #exportMenu [data-act="import"]').forEach(function(b){
+      b.classList.toggle('hidden', !admin);
+    });
+    var who = $('#whoami');
+    if(SERVER_MODE){
+      who.classList.remove('hidden');
+      who.innerHTML = '<span class="role' + (admin ? '' : ' user') + '">' +
+        (admin ? '管理员' : '成员') + '</span><b>' + esc(SESSION.name) + '</b>';
+      $('#btnLogout').classList.remove('hidden');
+    } else {
+      who.classList.add('hidden');
+      $('#btnLogout').classList.add('hidden');
+    }
+  }
+
   function render(){
     renderTop();
     renderStats();
@@ -919,12 +1094,16 @@
 
   /* ================= 弹窗：任务 ================= */
   var editingId = null;
+  var statusOnlyMode = false; // 成员专用：仅允许改状态
   var _planAutoDefault = ''; // 未手动修改计划时限时，跟随起始周联动
 
-  function openTaskModal(task){
+  function openTaskModal(task, statusOnly){
     editingId = task ? task.id : null;
-    $('#mTitle').textContent = task ? '编辑任务' : ('新增任务 · ' + weekName() + '（' + md(viewWeek) + ' 起）');
-    $('#mDelete').classList.toggle('hidden', !task);
+    statusOnlyMode = !!statusOnly;
+    $('#mTitle').textContent = statusOnlyMode ? '更新任务状态'
+      : (task ? '编辑任务' : ('新增任务 · ' + weekName() + '（' + md(viewWeek) + ' 起）'));
+    $('#mSave').textContent = statusOnlyMode ? '更新状态' : '保存';
+    $('#mDelete').classList.toggle('hidden', !task || statusOnlyMode);
     $('#mDelete').dataset.confirm = '0';
     $('#mDelete').textContent = '删除任务';
 
@@ -963,9 +1142,21 @@
     $('#fPlan').value = task ? (task.plan||'') : addDays(viewWeek, 6);
     $('#fActual').value = task ? (task.actual||'') : '';
 
+    // 成员模式：除状态外全部锁定（服务端同时会再次校验归属与字段）
+    if(statusOnlyMode){
+      ['fCat','fOwnerInput','fStart','fContent','fNote','fPlan','fActual'].forEach(function(id){
+        var el = $('#' + id);
+        if(el) el.disabled = true;
+      });
+      $('#mHint').textContent = '成员只能更新任务状态；实际完成日期由系统在状态改为「已完成」时自动填入。';
+    } else {
+      $('#mHint').textContent = '状态设为「已完成」时会自动填入实际完成日期，可手动调整。起始时间可任选日期，任务自动归属到该日期所在的一周。';
+    }
+
     $('#taskMask').classList.remove('hidden');
     setTimeout(function(){
-      if(task && isOpen(task)) $('#fNote').focus();
+      if(statusOnlyMode) { var b = $('#fStatusSeg button.active'); if(b) b.focus(); }
+      else if(task && isOpen(task)) $('#fNote').focus();
       else $('#fContent').focus();
     }, 60);
   }
@@ -973,6 +1164,12 @@
   function closeTaskModal(){
     $('#taskMask').classList.add('hidden');
     editingId = null;
+    statusOnlyMode = false;
+    $('#mSave').textContent = '保存';
+    ['fCat','fOwnerInput','fContent','fNote','fPlan','fActual'].forEach(function(id){
+      var el = $('#' + id);
+      if(el) el.disabled = false;
+    });
   }
 
   function currentStatusFromSeg(){
@@ -981,6 +1178,13 @@
   }
 
   function saveTask(){
+    if(statusOnlyMode){
+      var id = editingId;
+      var t = state.tasks.filter(function(x){ return x.id === id; })[0];
+      if(t && canEdit(t)) postStatus(id, currentStatusFromSeg());
+      else toast('只能更新自己负责的任务状态');
+      return;
+    }
     var content = $('#fContent').value.trim();
     if(!content){ toast('请填写工作内容'); $('#fContent').focus(); return; }
     var owner = $('#fOwnerInput').value.trim();
@@ -1042,7 +1246,8 @@
   }
   function renderSettings(){
     $('#storeStatus').innerHTML = SERVER_MODE
-      ? '✅ <b style="color:var(--green)">同目录文件存储</b> · task-data.json（跨电脑可用）'
+      ? '✅ <b style="color:var(--green)">网络文件存储</b> · task-data.json（局域网共享；当前身份：' +
+        esc(isAdmin() ? '管理员' : SESSION.name) + '）'
       : 'ℹ️ <b style="color:var(--orange)">浏览器本地存储</b> · 仅本机有效';
     $('#catList').innerHTML = state.categories.map(function(c,i){
       return '<span>'+esc(c)+'<b data-cat="'+i+'" title="删除">×</b></span>';
@@ -1240,7 +1445,11 @@
     var id = tr.dataset.id;
     var act = btn.dataset.act;
 
-    if(act === 'edit'){
+    if(act === 'status'){
+      var t = state.tasks.filter(function(x){ return x.id === id; })[0];
+      if(t && canEdit(t)) openTaskModal(t, true);
+      else toast('只能更新自己负责的任务状态');
+    } else if(act === 'edit'){
       var t = state.tasks.filter(function(x){ return x.id === id; })[0];
       if(t) openTaskModal(t);
     } else if(act === 'del'){
@@ -1260,12 +1469,14 @@
     }
   });
 
-  // 双击行快速编辑
+  // 双击行：管理员编辑；成员仅更新本人任务状态
   $('#tbody').addEventListener('dblclick', function(e){
     var tr = e.target.closest('tr[data-id]');
     if(!tr) return;
     var t = state.tasks.filter(function(x){ return x.id === tr.dataset.id; })[0];
-    if(t) openTaskModal(t);
+    if(!t) return;
+    if(!isAdmin() && !canEdit(t)){ toast('只能更新自己负责的任务状态'); return; }
+    openTaskModal(t, !isAdmin());
   });
 
   // 筛选
@@ -1279,9 +1490,8 @@
   // 弹窗通用关闭
   $$('[data-close]').forEach(function(b){
     b.addEventListener('click', function(){
-      $('#taskMask').classList.add('hidden');
+      closeTaskModal();
       $('#setMask').classList.add('hidden');
-      editingId = null;
     });
   });
   $('#taskMask').addEventListener('click', function(e){
@@ -1421,6 +1631,28 @@
       setTimeout(function(){ self.dataset.confirm = '0'; self.textContent = '清空全部数据'; }, 3000);
     }
   });
+
+  // 登录 / 退出
+  $('#tabAdmin').addEventListener('click', function(){
+    loginTab = 'admin';
+    $('#tabAdmin').classList.add('active');
+    $('#tabUser').classList.remove('active');
+    $('#adminPane').classList.remove('hidden');
+    $('#userPane').classList.add('hidden');
+    $('#loginErr').textContent = '';
+    $('#loginPwd').focus();
+  });
+  $('#tabUser').addEventListener('click', function(){
+    loginTab = 'user';
+    $('#tabUser').classList.add('active');
+    $('#tabAdmin').classList.remove('active');
+    $('#userPane').classList.remove('hidden');
+    $('#adminPane').classList.add('hidden');
+    $('#loginErr').textContent = '';
+  });
+  $('#btnLogin').addEventListener('click', doLogin);
+  $('#loginPwd').addEventListener('keydown', function(e){ if(e.key === 'Enter') doLogin(); });
+  $('#btnLogout').addEventListener('click', doLogout);
 
   /* ================= 启动 ================= */
   boot();
